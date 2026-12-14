@@ -10,13 +10,63 @@ Reads 4 contexts → decides *whether, what & when* to message → handles the r
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED?logo=docker&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-106%20passing-brightgreen)
 
+<br>
+
+[**🌐 Live Demo**](https://vera-ai-1qqq.onrender.com/) ·
+[**📖 API Docs**](https://vera-ai-1qqq.onrender.com/docs) ·
+[**❤️ Health**](https://vera-ai-1qqq.onrender.com/v1/healthz) ·
+[**🐙 GitHub**](https://github.com/HarshDevJourney/Vera-AI)
+
+[Quick Start](#-quick-start-docker) · [How it works](#how-it-works) · [Screenshots](#-screenshots) · [API](#-api) · [Deploy](#deploy-on-render) · [Troubleshooting](#-troubleshooting)
+
 </div>
+
+---
+
+## 👀 For Reviewers
+
+The bot is live on Render. Click through in this order:
+
+| # | Link | What you'll see |
+|---|---|---|
+| 1 | [**Live bot**](https://vera-ai-1qqq.onrender.com/) | Service info and developer name |
+| 2 | [**/v1/healthz**](https://vera-ai-1qqq.onrender.com/v1/healthz) | `"status":"ok"` and whether the LLM is configured |
+| 3 | [**/v1/metadata**](https://vera-ai-1qqq.onrender.com/v1/metadata) | Developer, model, approach, version |
+| 4 | [**/docs**](https://vera-ai-1qqq.onrender.com/docs) | Interactive page to try every endpoint in the browser |
+
+> ⏳ Hosted on Render's free tier. If it was idle, the **first load can take ~50 seconds** while it wakes up. Just wait and refresh.
+
+**Want to see it work?** Open [/docs](https://vera-ai-1qqq.onrender.com/docs), then run `POST /v1/context` (load data) → `POST /v1/tick` (get messages) → `POST /v1/reply` (simulate a merchant reply). Example payloads are in the [API section](#-api). To run it yourself, start at the [Docker quick start](#-quick-start-docker).
 
 ---
 
 ## 📖 About
 
 **Vera** is an AI assistant that talks to merchants (restaurants, salons, gyms, dentists, pharmacies) on WhatsApp for [magicpin](https://magicpin.com). For every message it looks at four things: the **category**, the **merchant**, the **trigger** (why now?) and the **customer**. It then decides whether to reach out, writes a short, fact-based message, and handles the reply, including auto-replies, "not interested" and "later". If the LLM is down or a message breaks a rule, it falls back to safe templates, so it never goes silent.
+
+---
+
+## ✨ Features
+
+- 🧠 **Context-aware:** every message is built from category + merchant + trigger + customer data
+- 🚦 **Smart gating:** skips expired, duplicate, over-limit, quarantined or no-consent triggers
+- 🛡️ **Safety guards:** no links, no banned words, no invented prices, no repeated messages
+- 🔁 **Reply handling:** detects WhatsApp auto-replies, opt-outs and "talk later"
+- 🇮🇳 **Hinglish:** adds light Hindi when the merchant prefers it
+- 📄 **Never silent:** template fallback if the LLM fails or is rate-limited
+- 🧪 **Tested:** 106 offline tests, no API key needed
+- 🐳 **Ready to ship:** Docker, docker-compose and Render configs included
+
+## 🧰 Tech Stack
+
+| | |
+|---|---|
+| **Language** | Python 3.11+ |
+| **API** | FastAPI + Pydantic |
+| **LLM** | Groq `gpt-oss-20b` via LiteLLM |
+| **Packaging** | Docker, docker-compose |
+| **Hosting** | Render |
+| **Testing** | pytest, LLM-powered judge simulator |
 
 ---
 
@@ -58,6 +108,8 @@ docker compose --profile judge run --rm judge
 Example: `docker compose --profile judge run --rm -e TEST_SCENARIO=phase2_short judge`
 
 ---
+
+<a id="how-it-works"></a>
 
 ## 🏗️ How It Works
 
@@ -103,6 +155,20 @@ flowchart TD
 
 ---
 
+## 📸 Screenshots
+
+LLM-powered judge simulator running against the bot (`python judge_simulator.py`).
+
+**1. Warm-up:** LLM connected, `/v1/healthz` answers in 16 ms, `/v1/metadata` reports *Team: Harsh*, and all categories and merchants load.
+
+![Judge simulator warm-up](docs/images/judge-warmup.png)
+
+**2. Scenarios:** auto-reply detection, intent transition (switches to action mode on *"Ok lets do it"*) and hostile handling (ends on *"Stop messaging me"*). All four scenarios pass.
+
+![Judge simulator results](docs/images/judge-results.png)
+
+---
+
 ## 📡 API
 
 Typical flow: **push context** → **tick** (bot sends messages) → **reply** (merchant answers, bot responds).
@@ -116,6 +182,43 @@ Typical flow: **push context** → **tick** (bot sends messages) → **reply** (
 | `GET /v1/metadata` | Who built the bot and how it works. | → developer, model, approach, version |
 | `POST /v1/teardown` | Wipes all contexts and conversations. Handy between test runs. | → `{"ok": true}` |
 
+**Example: ask the bot what to send**
+
+```bash
+curl -X POST http://localhost:8080/v1/tick \
+  -H "Content-Type: application/json" \
+  -d '{"now": "2026-04-26T10:35:00Z", "available_triggers": ["trg_004_perf_dip_bharat"]}'
+```
+
+```json
+{
+  "actions": [{
+    "conversation_id": "conv_trg_004_perf_dip_bharat",
+    "merchant_id": "m_002_bharat_dentist_mumbai",
+    "send_as": "vera",
+    "body": "Dr. Bharat, your calls are 50% down over the last 7 days. Want me to flag the likely cause and one fix?",
+    "cta": "yes_no",
+    "rationale": "Lever: specificity. Anchor: merchant.performance.delta_7d.calls."
+  }]
+}
+```
+
+**Example: the merchant replies "Call me later please, busy abhi."**
+
+```bash
+curl -X POST http://localhost:8080/v1/reply \
+  -H "Content-Type: application/json" \
+  -d '{"conversation_id": "conv_trg_004_perf_dip_bharat", "from_role": "merchant",
+       "message": "Call me later please, busy abhi.",
+       "received_at": "2026-04-26T10:40:00Z", "turn_number": 2}'
+```
+
+```json
+{ "action": "wait", "wait_seconds": 1800, "rationale": "Merchant asked to talk later. Backing off 30 minutes." }
+```
+
+> Push the category, merchant and trigger via `/v1/context` first. Wording varies when the LLM is on; the example above is the template output.
+
 ---
 
 ## ⚙️ Config (`.env`)
@@ -128,6 +231,51 @@ Typical flow: **push context** → **tick** (bot sends messages) → **reply** (
 | `MAX_ACTIONS_PER_TICK` | `3` | Messages per tick |
 | `MAX_OUTBOUND_PER_MERCHANT_24H` | `2` | Per-merchant cap |
 | `ENABLE_DEBUG_ENDPOINTS` | `false` | Keep off in production |
+
+---
+
+<a id="deploy-on-render"></a>
+
+## ☁️ Deploy on Render
+
+```mermaid
+flowchart LR
+    G["🐙 GitHub<br/>push to main"] --> R["☁️ Render<br/>builds bot/Dockerfile"]
+    K["🔑 GROQ_API_KEY<br/>set in dashboard"] --> R
+    R --> U["🌐 Live URL<br/>/v1/healthz"]
+```
+
+1. Push your code: `git push origin main`
+2. Render dashboard → **New +** → **Blueprint** → pick this repo → **Apply** (uses `render.yaml`)
+3. Paste your `GROQ_API_KEY` when asked
+4. Wait for **Live**, then open `https://<your-service>.onrender.com/v1/healthz`
+
+<details>
+<summary>Prefer a manual Web Service?</summary>
+
+<br>
+
+**New +** → **Web Service**, then:
+
+| Field | Value |
+|---|---|
+| Language | Docker |
+| Root Directory | `bot` |
+| Dockerfile Path | `./Dockerfile` |
+| Health Check Path | `/v1/healthz` |
+| Instance Type | Free |
+| Env var | `GROQ_API_KEY` = your key |
+
+</details>
+
+Test the live bot from your machine:
+
+```bash
+BOT_URL=https://vera-ai-1qqq.onrender.com python judge_simulator.py
+```
+
+> 😴 The free tier sleeps after ~15 min idle, so the first request can take ~50 s.
+> 🔄 Every push to `main` redeploys automatically.
 
 ---
 
@@ -192,6 +340,8 @@ Vera-AI/
 | Judge: *LLM 401 / 403* | Key revoked or wrong → create a new one |
 | Port 8080 already in use | Change `"8080:8080"` to `"8081:8080"` in `docker-compose.yml` |
 | Changed code, nothing happened | Re-run with `--build` |
+| Render: first request is very slow | Free tier was asleep. Open `/v1/healthz` and wait ~50 s |
+| Render: `"configured": false` | Add `GROQ_API_KEY` under **Environment** and save |
 
 > ⚠️ State is kept **in memory**, so the bot runs a **single worker**. Restarting clears it.
 > 🔒 Never commit `.env`. It is already in `.gitignore`.
