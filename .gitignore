@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets / local config: NEVER commit these
+.env
+.env.*
+!.env.example
+
+# Generated data and artefacts
+expanded/
+*.tar.gz
+*.zip
+.DS_Store
+
+# Local judge simulator output
+judge_simulator.py
+judge_*.txt

@@ -1,0 +1,22 @@
+[project]
+name = "vera-bot"
+version = "1.0.0"
+description = "Vera: a WhatsApp merchant-assistant backend for the magicpin AI Challenge"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Harsh" }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+markers = ["real_llm_client: exercise bot.core.llm.call_json itself (transport is stubbed in the test)"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["dataset"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["UP007", "UP045", "E501", "SIM108", "B008"]

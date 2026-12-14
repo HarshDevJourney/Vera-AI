@@ -1,0 +1,29 @@
+services:
+  bot:
+    build: ./bot            # uses bot/Dockerfile (context = bot/)
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env                # GROQ_API_KEY etc. (copy from .env.example)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8080/v1/healthz')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Optional: run the judge simulator in Docker too:
+  #   docker compose --profile judge run --rm judge
+  judge:
+    profiles: ["judge"]
+    image: python:3.11-slim
+    working_dir: /work
+    volumes:
+      - .:/work
+    env_file:
+      - .env
+    environment:
+      BOT_URL: http://bot:8080
+    depends_on:
+      bot:
+        condition: service_healthy
+    command: sh -c "pip install -q python-dotenv && python judge_simulator.py"
